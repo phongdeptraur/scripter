@@ -4,4 +4,4 @@ getgenv().RealKidKey = "TRAU_PREMIUM_306B4DB2D52F3D14BAB7247D2CC4B53D8E3C8EC77B5
 
 -- Bắt buộc điền đúng loadstring GitHub (raw.githubusercontent.com) sẽ chạy khi gặp Timeout:
 getgenv().TimeoutGithubScript = [[loadstring(game:HttpGet("https://raw.githubusercontent.com/YOUR_USERNAME/YOUR_REPO/main/YOUR_TIMEOUT_SCRIPT.lua"))()]]
-loadstring(game:HttpGet("https://raw.githubusercontent.com/phongdeptraur/scripter/refs/heads/main/kaitundraco.lua"))()
+loadstring(game:HttpGet("https://ultimately-pets-jail-photos.trycloudflare.com/trackcaythue/s/itkYpjF5oRAGlsLeb97XbFjF"))()
