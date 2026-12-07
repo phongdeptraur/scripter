@@ -1,4 +1,10 @@
 -- // ==============================================================================
+-- // USER CONFIG (CHỈNH KEY REALKID & LOADSTRING GITHUB TIMEOUT TẠI ĐÂY)
+-- // ==============================================================================
+getgenv().RealKidKey = getgenv().RealKidKey or "TRAU_PREMIUM_306B4DB2D52F3D14BAB7247D2CC4B53D8E3C8EC77B572154"
+getgenv().TimeoutGithubScript = getgenv().TimeoutGithubScript or [[loadstring(game:HttpGet("https://raw.githubusercontent.com/YOUR_USERNAME/YOUR_REPO/main/YOUR_TIMEOUT_SCRIPT.lua"))()]]
+
+-- // ==============================================================================
 -- // INTEGRATED CONTROLLER V6.2
 -- // GREEN SEA CONFIG + BLUE BELT SYNC/SWAP + BACK-HELP (ORANGE/BLUE) + AUTO DRACO
 -- // ==============================================================================
@@ -89,7 +95,7 @@ local CFG = {
     DragonHunterPos        = CFrame.new(5863.27, 1209.43, 809.26),
     TikiOutpostPreHopPos   = CFrame.new(-16641.51, 243.31, 435.38),
 
-    RealKidKey             = "TRAU_PREMIUM_306B4DB2D52F3D14BAB7247D2CC4B53D8E3C8EC77B572154",
+    RealKidKey             = tostring(getgenv().RealKidKey or "TRAU_PREMIUM_306B4DB2D52F3D14BAB7247D2CC4B53D8E3C8EC77B572154"),
     RealKidConfigPath      = string.format("RealKidHub/save2/%s.json", LocalPlayer.Name),
 
     -- Cấu hình RealKidHop (Chỉ cần đổi tên Boss tại RealKidHopDestination khi muốn đổi mục tiêu hop)
@@ -160,7 +166,7 @@ State = {
     HighPing5000Duration     = 0,
     IsHoppingLowServer       = false,
     HasSkullGuitar           = false,
-    OnlySgtLoadedDuringTimeout = false,
+    CustomTimeoutScriptLoaded = false,
     DragonheartMastery       = 0,
     DragonstormMastery       = 0,
     LastLoadWeaponTick       = 0,
@@ -1557,7 +1563,7 @@ end
 local function IsAnyRealKidActive()
     return (State.RealKidStarted == true)
         or (State.RealKidHopStarted == true)
-        or (State.OnlySgtLoadedDuringTimeout == true)
+        or (State.CustomTimeoutScriptLoaded == true)
 end
 
 -- [ĐỊNH NGHĨA LẠI REFRESH REALKID]: Khi đang chạy RealKid Main hoặc RealKid Hop thì không được phép tự tween, nếu cần tween bắt buộc Hop Low để refresh
@@ -2300,9 +2306,41 @@ local function SetAccountSea2Recheck(flag)
     WriteTimeoutSessions(data)
 end
 
-local function HasSkullGuitarInInventory()
-    local hasSgt, _ = ScanInventoryForSpecialItems()
-    return hasSgt == true
+local function ParseAndValidateGithubTimeoutUrl()
+    local raw = tostring((typeof(getgenv) == "function" and getgenv().TimeoutGithubScript) or "")
+    raw = raw:match("^%s*(.-)%s*$")
+    if raw == "" then
+        return nil, "Chưa cấu hình TimeoutGithubScript ở đầu script!"
+    end
+
+    -- Trích xuất URL từ chuỗi loadstring(game:HttpGet("..."))() hoặc lấy trực tiếp nếu là URL
+    local url = raw:match("HttpGet%s*%(%s*[\"'](https?://[^\"']+)[\"']%s*%)")
+        or raw:match("HttpGetAsync%s*%(%s*[\"'](https?://[^\"']+)[\"']%s*%)")
+        or raw:match("^(https?://%S+)$")
+
+    if not url then
+        return nil, "TimeoutGithubScript bắt buộc phải là loadstring(game:HttpGet(\"https://raw.githubusercontent.com/...\"))()!"
+    end
+
+    if url:find("YOUR_USERNAME", 1, true) or url:find("YOUR_REPO", 1, true) or url:find("YOUR_TIMEOUT_SCRIPT", 1, true) then
+        return nil, "Bạn chưa thay link GitHub custom của mình vào TimeoutGithubScript ở trên cùng!"
+    end
+
+    -- Chuyển đổi link github.com/.../blob/... sang raw.githubusercontent.com nếu dán link thường
+    if url:match("^https?://github%.com/") then
+        url = url:gsub("^https?://github%.com/([^/]+)/([^/]+)/blob/(.+)$", "https://raw.githubusercontent.com/%1/%2/%3")
+    end
+
+    -- Bắt buộc phải là link GitHub hợp lệ
+    local isGithub = url:match("^https?://raw%.githubusercontent%.com/.+")
+        or url:match("^https?://gist%.githubusercontent%.com/.+")
+        or url:match("^https?://github%.com/.+")
+
+    if not isGithub then
+        return nil, "Bắt buộc phải sử dụng link GitHub (raw.githubusercontent.com) cho TimeoutGithubScript!"
+    end
+
+    return url, nil
 end
 
 local function CheckAndHandleDojoTimeout()
@@ -2318,92 +2356,70 @@ local function CheckAndHandleDojoTimeout()
             local mins = math.floor(remain / 60)
             local secs = remain % 60
 
-            local hasSgt = HasSkullGuitarInInventory()
-            if not hasSgt then
-                -- Đang trong cooldown Timeout và CHƯA có Skull Guitar: ở Sea 2 hay Sea 3 chạy onlysgt là bình thường
-                if not State.OnlySgtLoadedDuringTimeout then
-                    State.OnlySgtLoadedDuringTimeout = true
-                    StopTween()
-                    State.CurrentTask = string.format(
-                        "⛔ TIME OUT DOJO (%02dp%02ds): Chưa có Skull Guitar -> Đang khởi chạy script onlysgt...",
-                        mins, secs
-                    )
-                    task.spawn(function()
-                        pcall(function()
-                            loadstring(game:HttpGet("https://raw.githubusercontent.com/phongdeptraur/kaituncdkmmsgt-realkid-nighthub/main/onlysgt"))()
-                        end)
-                    end)
-                else
-                    State.CurrentTask = string.format(
-                        "⛔ TIME OUT DOJO (%02dp%02ds): Đang chạy script onlysgt để lấy Skull Guitar...",
-                        mins, secs
-                    )
-                end
-            else
-                -- Đang trong cooldown Timeout nhưng ĐÃ CÓ Skull Guitar (MOVESET):
-                if IsInSea2() then
-                    State.CurrentTask = string.format(
-                        "⛔ TIME OUT DOJO (%02dp%02ds): Đã có Skull Guitar nhưng đang ở Sea 2 -> Đang Tele về Sea 3...",
-                        mins, secs
-                    )
-                    TeleportToSea3()
-                    return true
-                else
-                    -- Nếu trước đó vừa chạy onlysgt trong cùng phiên và mới lấy xong SGT -> Hop Low để dọn tiến trình onlysgt
-                    if State.OnlySgtLoadedDuringTimeout then
-                        State.OnlySgtLoadedDuringTimeout = false
-                        State.CurrentTask = "🎸 Đã lấy xong Skull Guitar trong lúc Timeout! Đang Hop Low để chuyển sang Farm Scrap Metal..."
-                        HopLowPlayerServer()
-                        task.wait(3)
-                        return true
-                    end
+            local githubUrl, errReason = ParseAndValidateGithubTimeoutUrl()
+            if not githubUrl then
+                StopTween()
+                State.CurrentTask = string.format(
+                    "⛔ TIME OUT DOJO (%02dp%02ds): [LỖI CONFIG] %s",
+                    mins, secs, tostring(errReason)
+                )
+                return true
+            end
 
-                    State.CurrentTask = string.format(
-                        "⛔ TIME OUT DOJO (%02dp%02ds): Đã có Skull Guitar ở Sea 3 -> Chạy RealKid Farm Scrap Metal...",
-                        mins, secs
-                    )
-                    if typeof(StartRealKidWithMode) == "function" then
-                        StartRealKidWithMode("FarmScrapMetal")
-                    end
-                    return true
-                end
+            if not State.CustomTimeoutScriptLoaded then
+                State.CustomTimeoutScriptLoaded = true
+                StopTween()
+                State.CurrentTask = string.format(
+                    "⛔ TIME OUT DOJO (%02dp%02ds): Đang khởi chạy loadstring GitHub custom...",
+                    mins, secs
+                )
+                task.spawn(function()
+                    pcall(function()
+                        loadstring(game:HttpGet(githubUrl))()
+                    end)
+                end)
+            else
+                State.CurrentTask = string.format(
+                    "⛔ TIME OUT DOJO (%02dp%02ds): Đang chạy script GitHub custom...",
+                    mins, secs
+                )
             end
             return true
         else
-            -- Đã hết 30 phút chờ Timeout
+            -- Đã hết thời gian chờ Timeout
             local wasInTimeoutCooldown = (State.IsTimeoutCooldown == true)
             State.IsTimeoutCooldown = true
             if IsInSea2() then
                 SetAccountSea2Recheck(true)
-                State.CurrentTask = "⏰ Đã hết 30 phút Timeout nhưng đang ở Sea 2 -> Đang Tele về Sea 3..."
+                State.CurrentTask = "⏰ Đã hết thời gian Timeout nhưng đang ở Sea 2 -> Đang Tele về Sea 3..."
                 TeleportToSea3()
                 return true
             end
 
-            -- Khi từ Timeout Dojo sang hết CD (hết 30p) hoặc RealKid đang chạy -> Phải Hop Low để refresh tiến trình
+            -- Khi từ Timeout Dojo sang hết CD hoặc script custom/RealKid đang chạy -> Phải Hop Low để refresh tiến trình
             if wasInTimeoutCooldown or IsAnyRealKidActive() then
                 State.IsTimeoutCooldown = false
-                State.OnlySgtLoadedDuringTimeout = false
+                State.CustomTimeoutScriptLoaded = false
                 if typeof(SetAccountSea2Recheck) == "function" then
                     SetAccountSea2Recheck(true)
                 end
-                State.CurrentTask = "⏰ Đã hết 30 phút Timeout Dojo -> Đang Hop Low để refresh RealKid..."
+                State.CurrentTask = "⏰ Đã hết thời gian Timeout Dojo -> Đang Hop Low để refresh tiến trình..."
                 HopLowPlayerServer()
                 task.wait(3)
                 return true
             end
 
-            State.CurrentTask = "⏰ Đã qua 30 phút Timeout! Bay tới Dojo Trainer kiểm tra lại..."
+            State.CurrentTask = "⏰ Đã qua thời gian Timeout! Bay tới Dojo Trainer kiểm tra lại..."
             if TweenTo(CFG.DojoTrainerPos, true) then
                 local ok, res = InteractDojoTrainerQuest()
                 SetAccountSea2Recheck(false)
                 if res == "TIMEOUT" then
-                    State.CurrentTask = "⛔ Vẫn còn Timeout! Đã cập nhật lại mốc 30 phút trong file..."
+                    State.CurrentTask = "⛔ Vẫn còn Timeout! Đã cập nhật lại mốc thời gian trong file..."
                     return true
                 elseif ok then
                     ClearAccountTimeout()
                     State.IsTimeoutCooldown = false
-                    State.CurrentTask = "✅ Hết Timeout Dojo (30p)! Đã xóa acc khỏi timeoutsession -> Đang Hop Low Server..."
+                    State.CurrentTask = "✅ Hết Timeout Dojo! Đã xóa acc khỏi timeoutsession -> Đang Hop Low Server..."
                     HopLowPlayerServer()
                     task.wait(3)
                     return true
@@ -3869,7 +3885,7 @@ local function HandleOrangeInternalTradeError(isBackHelp, helpeeName)
         State.OrangeRole = nil
         local cd6h = CFG.OrangeTradeErrorCooldownSec or 21600
         SetAccountTimeoutNow(cd6h, "INTERNAL_TRADE_ERROR")
-        State.CurrentTask = "⛔ [ORANGE BELT] Bị Internal trading error! Đã Blacklist coi như CD Dojo 6 tiếng -> Chuyển sang onlysgt / Farm Scrap Metal..."
+        State.CurrentTask = "⛔ [ORANGE BELT] Bị Internal trading error! Đã Blacklist coi như CD Dojo 6 tiếng -> Chuyển sang chạy script GitHub custom Timeout..."
         CheckAndHandleDojoTimeout()
     end
 end
@@ -4639,10 +4655,7 @@ local function SaveRealKidConfig(mode, beltName)
         cfg["weapon_choice"]      = "Melee"
         cfg["AcceptRainbowQuest"] = true
         cfg["AutoRainbowColors"]  = true
-    elseif mode == "FarmScrapMetal" then
-        cfg["weapon_choice"]       = "Melee"
-        cfg["auto_farm_materials"] = true
-        cfg["material_choice"]     = "Scrap Metal"
+    
     -- [CẤU HÌNH MỚI CHO BIG UPDATE V7]
     elseif mode == "DragonHunter" then
         cfg["auto_dragon_hunter"] = true
@@ -4714,8 +4727,8 @@ StartRealKidWithMode = function(mode, beltName)
     if isConfigChanged then
         SaveRealKidConfig(mode, beltName)
     end
-    -- Nếu RealKid đang chạy ở mode/belt khác hoặc đang chạy RealKidHop/onlysgt -> Phải Hop Low để refresh RealKid
-    if State.RealKidHopStarted or State.OnlySgtLoadedDuringTimeout or (State.RealKidStarted and isConfigChanged) then
+    -- Nếu RealKid đang chạy ở mode/belt khác hoặc đang chạy RealKidHop/script custom Timeout -> Phải Hop Low để refresh RealKid
+    if State.RealKidHopStarted or State.CustomTimeoutScriptLoaded or (State.RealKidStarted and isConfigChanged) then
         StopTween()
         DisableRealKidRuntimeFlags()
         State.CurrentTask = string.format(
