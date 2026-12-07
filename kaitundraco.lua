@@ -1,8 +1,14 @@
 -- // ==============================================================================
--- // USER CONFIG (CHỈNH KEY REALKID & LOADSTRING GITHUB TIMEOUT TẠI ĐÂY)
+-- // USER CONFIG (CHỈNH KEY DRACO, KEY REALKID & LOADSTRING GITHUB TIMEOUT TẠI ĐÂY)
 -- // ==============================================================================
+local VALID_DRACO_KEY = "DRACO_PREMIUM_KEY_2026" -- Đổi Key Draco gốc của bạn tại đây (phải khớp với getgenv().KeyDraco ở ngoài)
 getgenv().RealKidKey = getgenv().RealKidKey or "TRAU_PREMIUM_306B4DB2D52F3D14BAB7247D2CC4B53D8E3C8EC77B572154"
 getgenv().TimeoutGithubScript = getgenv().TimeoutGithubScript or [[loadstring(game:HttpGet("https://raw.githubusercontent.com/YOUR_USERNAME/YOUR_REPO/main/YOUR_TIMEOUT_SCRIPT.lua"))()]]
+
+local function IsDracoKeyValid()
+    local inputKey = tostring((typeof(getgenv) == "function" and getgenv().KeyDraco) or ""):match("^%s*(.-)%s*$")
+    return inputKey ~= "" and inputKey == VALID_DRACO_KEY
+end
 
 -- // ==============================================================================
 -- // INTEGRATED CONTROLLER V6.2
@@ -146,6 +152,7 @@ local REALKID_SUPPORTED_BELTS = {
 }
 
 State = {
+    IsKeyValid = IsDracoKeyValid(),
     DragonWizardChecked = false,
     DracoV3Verified = false,
     DracoV2Verified = false,
@@ -1375,7 +1382,7 @@ end
 task.spawn(function()
     while task.wait(0.1) do
         if State and not State.Running then break end
-        if State and State.PlayerFullyLoaded and State.AutoEnabled then
+        if State and State.IsKeyValid and State.PlayerFullyLoaded and State.AutoEnabled then
             pcall(HandleVolcanoRockAction)
         end
     end
@@ -1535,7 +1542,7 @@ end
 
 local SteppedConn
 SteppedConn = RunService.Stepped:Connect(function()
-    if not State.Running or not State.AutoEnabled then
+    if not State.Running or not State.AutoEnabled or not State.IsKeyValid then
         if SteppedConn and not State.Running then SteppedConn:Disconnect() end
         return
     end
@@ -2820,7 +2827,7 @@ end
 -- Luồng ngầm cập nhật Cooldown Gacha mỗi 5 giây
 task.spawn(function()
     while State.Running do
-        if State.PlayerFullyLoaded then
+        if State.IsKeyValid and State.PlayerFullyLoaded then
             pcall(CheckRandomFruitCooldown)
         end
         task.wait(5)
@@ -3056,6 +3063,15 @@ RenderSteppedConn = RunService.RenderStepped:Connect(function()
     local elapsed = nowClock - LastUiRenderTick
     if elapsed < 0.2 then return end -- Khóa cứng toàn bộ hàm chỉ chạy 5 lần/giây (0.2s)
     LastUiRenderTick = nowClock
+
+    if not State.IsKeyValid then
+        UIStroke.Color = Color3.fromRGB(231, 76, 60)
+        TitleLabel.Text = "⛔ DOJO & DRACO AUTO MASTER - SAI KEY DRACO!"
+        TitleLabel.TextColor3 = Color3.fromRGB(255, 85, 85)
+        CurrentTaskLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+        CurrentTaskLabel.Text = "❌ SAI KEY DRACO! Vui lòng nhập đúng getgenv().KeyDraco ở script ngoài trước khi chạy.\n(Toàn bộ chức năng đã bị khóa, bấm UNLOAD SCRIPT để đóng UI)"
+        return
+    end
 
     -- =========================================================================
     -- 1. GIÁM SÁT PING THỜI GIAN THỰC & AUTO HOP KHI PING CAO (LUÔN CHẠY KỂ CẢ V7)
@@ -4762,7 +4778,7 @@ end
 
 task.spawn(function()
     while State.Running do
-        if State.RealKidStarted and CommF then
+        if State.IsKeyValid and State.RealKidStarted and CommF then
             pcall(function()
                 CommF:InvokeServer("BuyBoat", "Guardian")
             end)
@@ -6023,6 +6039,10 @@ end
 -- VÒNG LẶP ĐIỀU KHIỂN CHÍNH (V6.2)
 -- ==============================================================================
 task.spawn(function()
+    if not State.IsKeyValid then
+        State.CurrentTask = "❌ SAI KEY DRACO! Vui lòng nhập đúng getgenv().KeyDraco ở ngoài."
+        return
+    end
     WaitForFastPlayerLoad()
 
     while State.Running do
@@ -6180,7 +6200,9 @@ end)
 -- ==============================================================================
 task.spawn(function()
     while State.Running do
-        if State.CurrentNeededBelt == "Black" or State.CurrentNeededBelt == "Completed (Max Belt)" then
+        if not State.IsKeyValid then
+            task.wait(1)
+        elseif State.CurrentNeededBelt == "Black" or State.CurrentNeededBelt == "Completed (Max Belt)" then
             pcall(HandleVolcanoRockAction)
             task.wait(0.25)
         else
@@ -6199,6 +6221,7 @@ task.spawn(function()
     task.wait(3)
         while State.Running do
         task.wait(CFG.HistoricSessionInterval or 5)
+        if not State.IsKeyValid then continue end
         pcall(function()
             local activeMode = (type(GetActiveHistoricMode) == "function") and GetActiveHistoricMode() or nil
             if activeMode then
