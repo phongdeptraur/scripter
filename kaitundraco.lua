@@ -1,7 +1,7 @@
 -- // ==============================================================================
 -- // USER CONFIG (CHỈNH KEY DRACO, KEY REALKID & LOADSTRING GITHUB TIMEOUT TẠI ĐÂY)
 -- // ==============================================================================
-local VALID_DRACO_KEY = "DRACO_PREMIUM_KEY_2026" -- Đổi Key Draco gốc của bạn tại đây (phải khớp với getgenv().KeyDraco ở ngoài)
+local VALID_DRACO_KEY = "Thong_test" -- Đổi Key Draco gốc của bạn tại đây (phải khớp với getgenv().KeyDraco ở ngoài)
 getgenv().RealKidKey = getgenv().RealKidKey or "TRAU_PREMIUM_306B4DB2D52F3D14BAB7247D2CC4B53D8E3C8EC77B572154"
 getgenv().TimeoutGithubScript = getgenv().TimeoutGithubScript or [[loadstring(game:HttpGet("https://raw.githubusercontent.com/YOUR_USERNAME/YOUR_REPO/main/YOUR_TIMEOUT_SCRIPT.lua"))()]]
 
